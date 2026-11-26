@@ -1,0 +1,18 @@
+[Unit]
+Description=Puppy Points
+After=network.target
+
+[Service]
+User=puppy
+WorkingDirectory=/opt/puppy-points
+EnvironmentFile=/etc/puppy-points.env
+ExecStart=/usr/bin/node server.js
+Restart=always
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/puppy-points/data
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

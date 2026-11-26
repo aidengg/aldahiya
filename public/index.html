@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Puppy Points</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐾</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --red: #e11d48;
+    --red-deep: #9f1239;
+    --violet: #7c3aed;
+    --violet-soft: #ede9fe;
+    --pink-soft: #ffe4e6;
+    --ink: #2e1065;
+    --muted: #6b5b95;
+    --card: #ffffffee;
+    --bg: linear-gradient(135deg, #fff1f2 0%, #f5f3ff 55%, #ede9fe 100%);
+    --good: #7c3aed;
+    --bad: #e11d48;
+  }
+  * { box-sizing: border-box; }
+  html { background: #f5f3ff; }
+  body {
+    margin: 0; min-height: 100vh;
+    font-family: "Fredoka", system-ui, sans-serif;
+    color: var(--ink);
+    background: var(--bg);
+  }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 20px 16px 60px; }
+
+  header { text-align: center; margin: 8px 0 18px; }
+  h1 {
+    font-size: clamp(2.2rem, 7vw, 3.4rem); margin: 0; line-height: 1;
+    background: linear-gradient(90deg, var(--red), var(--violet));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .sub { color: var(--muted); margin-top: 6px; }
+
+  .hero {
+    display: flex; align-items: center; justify-content: center; gap: 18px;
+    background: linear-gradient(120deg, var(--red), var(--violet));
+    color: #fff; border-radius: 28px; padding: 22px 18px; margin-bottom: 18px;
+    box-shadow: 0 12px 30px -12px #7c3aed88;
+  }
+  .pup { font-size: 64px; line-height: 1; transition: transform .3s; }
+  .pup.bounce { animation: bounce .6s; }
+  .total-label { font-size: .95rem; opacity: .9; }
+  .total { font-size: clamp(2.6rem, 10vw, 4rem); font-weight: 700; line-height: 1; }
+  .mood { font-size: 1rem; opacity: .95; }
+
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 18px; }
+  .stat { background: var(--card); border-radius: 18px; padding: 12px 8px; text-align: center; border: 2px solid var(--violet-soft); }
+  .stat b { display: block; font-size: 1.6rem; }
+  .stat span { color: var(--muted); font-size: .85rem; }
+  .pos { color: var(--good); } .neg { color: var(--bad); }
+
+  .card { background: var(--card); border-radius: 24px; padding: 16px; margin-bottom: 18px; border: 2px solid var(--violet-soft); }
+  .card h2 { margin: 0 0 12px; font-size: 1.2rem; }
+
+  .note { width: 100%; padding: 10px 14px; border-radius: 14px; border: 2px solid var(--violet-soft); font: inherit; margin-bottom: 12px; color: var(--ink); background: #fff; }
+  .note:focus { outline: none; border-color: var(--violet); }
+
+  .row-label { font-weight: 600; margin: 4px 0 8px; font-size: .95rem; }
+  .stickers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 10px; }
+  .sticker {
+    border: 0; padding: 0; background: none; cursor: pointer; border-radius: 18px;
+    transition: transform .15s;
+  }
+  .sticker img { width: 100%; display: block; mix-blend-mode: multiply; }
+  .sticker:hover { transform: rotate(-4deg) scale(1.05); }
+  .sticker:active { transform: scale(.92); }
+  .sticker:focus-visible { outline: 3px solid var(--violet); outline-offset: 2px; }
+
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .tab { border: 0; font: inherit; padding: 6px 14px; border-radius: 999px; cursor: pointer; background: var(--violet-soft); color: var(--ink); }
+  .tab.on { background: linear-gradient(90deg, var(--red), var(--violet)); color: #fff; }
+
+  .bars { display: flex; align-items: flex-end; gap: 4px; height: 150px; margin-top: 18px; position: relative; }
+  .bars::after { content: ""; position: absolute; left: 0; right: 0; bottom: 50%; border-top: 2px dashed #c4b5fd; }
+  .bar { flex: 1; display: flex; flex-direction: column; justify-content: center; height: 100%; position: relative; min-width: 0; }
+  .bar i { display: block; border-radius: 6px; width: 100%; }
+  .bar .up { background: linear-gradient(180deg, var(--violet), #a78bfa); margin-top: auto; }
+  .bar .down { background: linear-gradient(180deg, #fb7185, var(--red)); }
+  .bar .half { height: 50%; display: flex; flex-direction: column; }
+  .bar small { position: absolute; bottom: -18px; left: 0; right: 0; text-align: center; font-size: .65rem; color: var(--muted); white-space: nowrap; overflow: hidden; }
+  .bar[title]:hover i { filter: brightness(1.15); }
+  .chart-pad { padding-bottom: 20px; }
+
+  .hist { list-style: none; margin: 0; padding: 0; max-height: 360px; overflow: auto; }
+  .hist li { display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-bottom: 1px dashed var(--violet-soft); }
+  .hist img { width: 38px; height: 38px; mix-blend-mode: multiply; }
+  .hist .txt { flex: 1; min-width: 0; }
+  .hist .txt div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hist .when { color: var(--muted); font-size: .8rem; }
+  .hist .amt { font-weight: 700; font-size: 1.1rem; }
+  .undo { border: 0; background: var(--pink-soft); color: var(--red-deep); border-radius: 10px; padding: 4px 10px; cursor: pointer; font: inherit; font-size: .8rem; }
+  .empty { color: var(--muted); text-align: center; padding: 20px; }
+
+  .pop {
+    position: fixed; pointer-events: none; font-weight: 700; font-size: 2rem; z-index: 50;
+    animation: floatUp 1s ease-out forwards;
+  }
+  .paw { position: fixed; pointer-events: none; z-index: 40; font-size: 22px; animation: burst .9s ease-out forwards; }
+
+  .modal { position: fixed; inset: 0; background: #2e106599; display: none; align-items: center; justify-content: center; z-index: 100; padding: 16px; }
+  .modal.show { display: flex; }
+  .modal form { background: #fff; border-radius: 24px; padding: 24px; width: 100%; max-width: 320px; text-align: center; }
+  .modal input { width: 100%; padding: 12px; border-radius: 14px; border: 2px solid var(--violet-soft); font: inherit; font-size: 1.3rem; text-align: center; margin: 12px 0; }
+  .btn { border: 0; font: inherit; font-weight: 600; color: #fff; padding: 10px 22px; border-radius: 999px; cursor: pointer; background: linear-gradient(90deg, var(--red), var(--violet)); }
+  .err { color: var(--red); min-height: 1.2em; font-size: .9rem; }
+
+  @keyframes floatUp { from { opacity: 1; transform: translate(-50%, 0) scale(1); } to { opacity: 0; transform: translate(-50%, -90px) scale(1.4); } }
+  @keyframes burst { from { opacity: 1; transform: translate(0,0) scale(.6); } to { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1.2) rotate(40deg); } }
+  @keyframes bounce { 0%,100% { transform: translateY(0); } 30% { transform: translateY(-18px) rotate(-8deg); } 60% { transform: translateY(0) rotate(6deg); } }
+  @keyframes shake { 0%,100% { transform: translateX(0); } 20%,60% { transform: translateX(-8px); } 40%,80% { transform: translateX(8px); } }
+  .pup.shake { animation: shake .5s; }
+
+  @media (max-width: 600px) {
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .stickers { gap: 6px; }
+    .pup { font-size: 48px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Puppy Points 🐾</h1>
+    <div class="sub">who's been a good puppy? :3</div>
+  </header>
+
+  <section class="hero">
+    <div class="pup" id="pup">🐶</div>
+    <div>
+      <div class="total-label">today</div>
+      <div class="total" id="todayTotal">0</div>
+      <div class="mood" id="mood">fresh new day!</div>
+    </div>
+  </section>
+
+  <section class="stats">
+    <div class="stat"><b id="sWeek">0</b><span>this week</span></div>
+    <div class="stat"><b id="sMonth">0</b><span>this month</span></div>
+    <div class="stat"><b id="sYear">0</b><span>this year</span></div>
+    <div class="stat"><b id="sAll">0</b><span>all time</span></div>
+  </section>
+
+  <section class="card">
+    <h2>Give points</h2>
+    <input class="note" id="note" maxlength="140" placeholder="what for? (optional) e.g. finished homework 💜">
+    <div class="row-label">good puppy ✨</div>
+    <div class="stickers" id="goodRow"></div>
+    <div class="row-label">naughty puppy 😤</div>
+    <div class="stickers" id="badRow"></div>
+  </section>
+
+  <section class="card">
+    <h2>Progress</h2>
+    <div class="tabs" id="tabs">
+      <button class="tab on" data-range="day">Daily</button>
+      <button class="tab" data-range="week">Weekly</button>
+      <button class="tab" data-range="month">Monthly</button>
+    </div>
+    <div class="chart-pad"><div class="bars" id="bars"></div></div>
+  </section>
+
+  <section class="card">
+    <h2>History</h2>
+    <ul class="hist" id="hist"></ul>
+  </section>
+</div>
+
+<div class="modal" id="pinModal">
+  <form id="pinForm">
+    <div style="font-size:48px">🔒🐶</div>
+    <div>enter the puppy PIN</div>
+    <input id="pinInput" type="password" inputmode="numeric" autocomplete="current-password">
+    <div class="err" id="pinErr"></div>
+    <button class="btn" type="submit">let me in</button>
+  </form>
+</div>
+
+<script>
+const STICKERS = [
+  { amount: 1, img: "img/1.jpg" }, { amount: 10, img: "img/2.jpg" },
+  { amount: 50, img: "img/3.jpg" }, { amount: 100, img: "img/4.jpg" },
+  { amount: -1, img: "img/5.jpg" }, { amount: -10, img: "img/6.jpg" },
+  { amount: -50, img: "img/7.jpg" }, { amount: -100, img: "img/8.jpg" },
+];
+const imgFor = (a) => (STICKERS.find((s) => s.amount === a) || STICKERS[0]).img;
+
+let entries = [];
+let range = "day";
+let pin = "";
+try { pin = localStorage.getItem("puppyPin") || ""; } catch {}
+
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => (n > 0 ? "+" : "") + n;
+const cls = (n) => (n > 0 ? "pos" : n < 0 ? "neg" : "");
+
+async function call(method, path, body) {
+  const res = await fetch(path, {
+    method,
+    headers: { "Content-Type": "application/json", "X-Puppy-Pin": pin },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (res.status === 401) { askPin(); throw new Error("pin"); }
+  if (!res.ok) throw new Error("request failed");
+  return res.json();
+}
+
+// ---- date helpers (local time; weeks start Monday) ----
+const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+const startOfWeek = (d) => { const s = startOfDay(d); s.setDate(s.getDate() - ((s.getDay() + 6) % 7)); return s; };
+const startOfMonth = (d) => new Date(d.getFullYear(), d.getMonth(), 1);
+const startOfYear = (d) => new Date(d.getFullYear(), 0, 1);
+const sumSince = (from) => entries.reduce((t, e) => (new Date(e.at) >= from ? t + e.amount : t), 0);
+
+function setStat(id, n) { const el = $(id); el.textContent = fmt(n); el.className = cls(n); }
+
+function render() {
+  const now = new Date();
+  const today = sumSince(startOfDay(now));
+  $("todayTotal").textContent = fmt(today);
+  setStat("sWeek", sumSince(startOfWeek(now)));
+  setStat("sMonth", sumSince(startOfMonth(now)));
+  setStat("sYear", sumSince(startOfYear(now)));
+  setStat("sAll", entries.reduce((t, e) => t + e.amount, 0));
+
+  const [face, mood] =
+    today >= 100 ? ["🥰", "BEST puppy ever!!"] :
+    today >= 30 ? ["🐶", "such a good puppy 💜"] :
+    today > 0 ? ["🐕", "good puppy :3"] :
+    today === 0 ? ["🐾", "fresh new day!"] :
+    today > -30 ? ["🥺", "hmm… be good, puppy"] :
+    ["😾", "naughty puppy!!"];
+  $("pup").textContent = face;
+  $("mood").textContent = mood;
+
+  renderChart(now);
+  renderHistory();
+}
+
+function buckets(now) {
+  const out = [];
+  if (range === "day") {
+    for (let i = 13; i >= 0; i--) {
+      const s = startOfDay(now); s.setDate(s.getDate() - i);
+      const e = new Date(s); e.setDate(e.getDate() + 1);
+      out.push({ s, e, label: i === 0 ? "★" : String(s.getDate()) });
+    }
+  } else if (range === "week") {
+    for (let i = 11; i >= 0; i--) {
+      const s = startOfWeek(now); s.setDate(s.getDate() - 7 * i);
+      const e = new Date(s); e.setDate(e.getDate() + 7);
+      out.push({ s, e, label: (s.getMonth() + 1) + "/" + s.getDate() });
+    }
+  } else {
+    for (let i = 11; i >= 0; i--) {
+      const s = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const e = new Date(now.getFullYear(), now.getMonth() - i + 1, 1);
+      out.push({ s, e, label: s.toLocaleDateString(undefined, { month: "short" }) });
+    }
+  }
+  for (const b of out) {
+    b.total = entries.reduce((t, x) => { const d = new Date(x.at); return d >= b.s && d < b.e ? t + x.amount : t; }, 0);
+  }
+  return out;
+}
+
+function renderChart(now) {
+  const bs = buckets(now);
+  const max = Math.max(10, ...bs.map((b) => Math.abs(b.total)));
+  $("bars").innerHTML = bs.map((b) => {
+    const h = Math.round((Math.abs(b.total) / max) * 100);
+    const up = b.total > 0 ? `<i class="up" style="height:${h}%"></i>` : "";
+    const down = b.total < 0 ? `<i class="down" style="height:${h}%"></i>` : "";
+    return `<div class="bar" title="${b.label}: ${fmt(b.total)}"><div class="half">${up}</div><div class="half">${down}</div><small>${b.label}</small></div>`;
+  }).join("");
+}
+
+function esc(s) { return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+
+function renderHistory() {
+  const list = [...entries].reverse().slice(0, 100);
+  if (!list.length) { $("hist").innerHTML = `<li class="empty">no points yet — tap a star! ⭐</li>`; return; }
+  $("hist").innerHTML = list.map((e) => {
+    const d = new Date(e.at);
+    const when = d.toLocaleDateString(undefined, { month: "short", day: "numeric" }) + " · " + d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+    return `<li>
+      <img src="${imgFor(e.amount)}" alt="">
+      <div class="txt"><div>${e.note ? esc(e.note) : (e.amount > 0 ? "good puppy!" : "naughty!")}</div><div class="when">${when}</div></div>
+      <span class="amt ${cls(e.amount)}">${fmt(e.amount)}</span>
+      <button class="undo" data-id="${e.id}">undo</button>
+    </li>`;
+  }).join("");
+}
+
+function celebrate(btn, amount) {
+  const r = btn.getBoundingClientRect();
+  const x = r.left + r.width / 2, y = r.top + r.height / 2;
+  const pop = document.createElement("div");
+  pop.className = "pop " + cls(amount);
+  pop.textContent = fmt(amount);
+  pop.style.left = x + "px"; pop.style.top = y + "px";
+  document.body.appendChild(pop);
+  setTimeout(() => pop.remove(), 1000);
+
+  const n = Math.min(4 + Math.abs(amount) / 5, 22);
+  for (let i = 0; i < n; i++) {
+    const p = document.createElement("div");
+    p.className = "paw";
+    p.textContent = amount > 0 ? ["🐾", "💜", "❤️", "⭐"][i % 4] : ["💢", "🐾", "💔"][i % 3];
+    const ang = Math.random() * Math.PI * 2, dist = 60 + Math.random() * 90;
+    p.style.left = x + "px"; p.style.top = y + "px";
+    p.style.setProperty("--dx", Math.cos(ang) * dist + "px");
+    p.style.setProperty("--dy", Math.sin(ang) * dist + "px");
+    document.body.appendChild(p);
+    setTimeout(() => p.remove(), 900);
+  }
+  const pup = $("pup");
+  pup.classList.remove("bounce", "shake"); void pup.offsetWidth;
+  pup.classList.add(amount > 0 ? "bounce" : "shake");
+}
+
+function buildStickers() {
+  for (const s of STICKERS) {
+    const b = document.createElement("button");
+    b.className = "sticker";
+    b.setAttribute("aria-label", fmt(s.amount) + " points");
+    b.innerHTML = `<img src="${s.img}" alt="${fmt(s.amount)} good puppy points">`;
+    b.onclick = async () => {
+      celebrate(b, s.amount);
+      try {
+        const entry = await call("POST", "/api/entries", { amount: s.amount, note: $("note").value.trim() });
+        entries.push(entry);
+        $("note").value = "";
+        render();
+      } catch {}
+    };
+    (s.amount > 0 ? $("goodRow") : $("badRow")).appendChild(b);
+  }
+}
+
+$("hist").addEventListener("click", async (ev) => {
+  const id = ev.target.dataset && ev.target.dataset.id;
+  if (!id) return;
+  try {
+    await call("DELETE", "/api/entries/" + encodeURIComponent(id));
+    entries = entries.filter((e) => e.id !== id);
+    render();
+  } catch {}
+});
+
+$("tabs").addEventListener("click", (ev) => {
+  const r = ev.target.dataset && ev.target.dataset.range;
+  if (!r) return;
+  range = r;
+  for (const t of $("tabs").children) t.classList.toggle("on", t.dataset.range === r);
+  renderChart(new Date());
+});
+
+function askPin() {
+  $("pinModal").classList.add("show");
+  setTimeout(() => $("pinInput").focus(), 50);
+}
+$("pinForm").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  pin = $("pinInput").value;
+  try {
+    const db = await call("GET", "/api/entries");
+    try { localStorage.setItem("puppyPin", pin); } catch {}
+    entries = db.entries;
+    $("pinModal").classList.remove("show");
+    $("pinErr").textContent = "";
+    render();
+  } catch { $("pinErr").textContent = "nope, wrong PIN 🐾"; }
+});
+
+buildStickers();
+call("GET", "/api/entries").then((db) => { entries = db.entries; render(); }).catch(() => render());
+// roll over to a new day/week without a reload
+setInterval(render, 60_000);
+</script>
+</body>
+</html>
