@@ -230,14 +230,14 @@
 <script>
 const START_RATING = 100;
 const STICKERS = [
-  { amount: 1, img: "img/1.jpg" }, { amount: 10, img: "img/2.jpg" },
-  { amount: 50, img: "img/3.jpg" }, { amount: 100, img: "img/4.jpg" },
-  { amount: -1, img: "img/5.jpg" }, { amount: -10, img: "img/6.jpg" },
-  { amount: -50, img: "img/7.jpg" }, { amount: -100, img: "img/8.jpg" },
-  { amount: 0.5, img: "img/p-half.png" }, { amount: 5, img: "img/p-5.png" },
-  { amount: 69, img: "img/p-69.png" }, { custom: 1, img: "img/p-q.png" },
-  { amount: -0.5, img: "img/m-half.png" }, { amount: -5, img: "img/m-5.png" },
-  { amount: -69, img: "img/m-69.png" }, { custom: -1, img: "img/m-q.png" },
+  { amount: 0.5, img: "img/phalf-v2.jpg" }, { amount: 1, img: "img/1.jpg" },
+  { amount: 5, img: "img/p5-v2.jpg" }, { amount: 10, img: "img/2.jpg" },
+  { amount: 50, img: "img/3.jpg" }, { amount: 69, img: "img/p69-v2.jpg" },
+  { amount: 100, img: "img/4.jpg" }, { custom: 1, img: "img/pq-v2.jpg" },
+  { amount: -0.5, img: "img/mhalf-v2.jpg" }, { amount: -1, img: "img/5.jpg" },
+  { amount: -5, img: "img/m5-v2.jpg" }, { amount: -10, img: "img/6.jpg" },
+  { amount: -50, img: "img/7.jpg" }, { amount: -69, img: "img/m69-v2.jpg" },
+  { amount: -100, img: "img/8.jpg" }, { custom: -1, img: "img/mq-v2.jpg" },
 ];
 const imgFor = (e) => (STICKERS.find((s) => (e.custom ? s.custom === Math.sign(e.amount) : s.amount === e.amount)) || STICKERS[0]).img;
 
