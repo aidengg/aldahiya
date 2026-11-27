@@ -111,6 +111,10 @@
   .modal input { width: 100%; padding: 12px; border-radius: 14px; border: 2px solid var(--violet-soft); font: inherit; font-size: 1.3rem; text-align: center; margin: 12px 0; }
   .btn { border: 0; font: inherit; font-weight: 600; color: #fff; padding: 10px 22px; border-radius: 999px; cursor: pointer; background: linear-gradient(90deg, var(--red), var(--violet)); }
   .err { color: var(--red); min-height: 1.2em; font-size: .9rem; }
+  .link { border: 0; background: none; color: var(--muted); font: inherit; margin-top: 10px; cursor: pointer; text-decoration: underline; }
+  .sticker svg { width: 100%; display: block; }
+  .hist .ico { width: 38px; height: 38px; flex: none; }
+  .hist .ico img, .hist .ico svg { width: 100%; height: 100%; }
 
   @keyframes floatUp { from { opacity: 1; transform: translate(-50%, 0) scale(1); } to { opacity: 0; transform: translate(-50%, -90px) scale(1.4); } }
   @keyframes burst { from { opacity: 1; transform: translate(0,0) scale(.6); } to { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1.2) rotate(40deg); } }
@@ -174,6 +178,17 @@
   </section>
 </div>
 
+<div class="modal" id="customModal">
+  <form id="customForm">
+    <div id="customFace" style="font-size:48px">🐶</div>
+    <div id="customTitle">how many pup points?</div>
+    <input id="customInput" type="number" inputmode="decimal" step="0.5" min="0.5" max="1000" placeholder="e.g. 7 or 2.5">
+    <div class="err" id="customErr"></div>
+    <button class="btn" type="submit">give points</button>
+    <div><button class="link" type="button" id="customCancel">never mind</button></div>
+  </form>
+</div>
+
 <div class="modal" id="pinModal">
   <form id="pinForm">
     <div style="font-size:48px">🔒🐶</div>
@@ -185,13 +200,48 @@
 </div>
 
 <script>
+// Photo stickers come from the original tweet; the rest are drawn as SVG "pup points" stars.
 const STICKERS = [
-  { amount: 1, img: "img/1.jpg" }, { amount: 10, img: "img/2.jpg" },
-  { amount: 50, img: "img/3.jpg" }, { amount: 100, img: "img/4.jpg" },
-  { amount: -1, img: "img/5.jpg" }, { amount: -10, img: "img/6.jpg" },
-  { amount: -50, img: "img/7.jpg" }, { amount: -100, img: "img/8.jpg" },
+  { amount: 0.5, color: "#ddd6fe" }, { amount: 1, img: "img/1.jpg" },
+  { amount: 5, color: "#c4b5fd" }, { amount: 10, img: "img/2.jpg" },
+  { amount: 50, img: "img/3.jpg" }, { amount: 69, color: "#a78bfa" },
+  { amount: 100, img: "img/4.jpg" }, { custom: 1, color: "#8b5cf6" },
+  { amount: -0.5, color: "#fecdd3" }, { amount: -1, img: "img/5.jpg" },
+  { amount: -5, color: "#fda4af" }, { amount: -10, img: "img/6.jpg" },
+  { amount: -50, img: "img/7.jpg" }, { amount: -69, color: "#fb7185" },
+  { amount: -100, img: "img/8.jpg" }, { custom: -1, color: "#f43f5e" },
 ];
-const imgFor = (a) => (STICKERS.find((s) => s.amount === a) || STICKERS[0]).img;
+
+function starPath(cx, cy, outer, inner) {
+  let d = "";
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 ? inner : outer, a = -Math.PI / 2 + (i * Math.PI) / 5;
+    d += (i ? "L" : "M") + (cx + r * Math.cos(a)).toFixed(1) + " " + (cy + r * Math.sin(a)).toFixed(1);
+  }
+  return d + "Z";
+}
+const BIG_STAR = starPath(100, 112, 82, 48), SMALL_A = starPath(30, 34, 15, 8), SMALL_B = starPath(176, 162, 13, 7);
+
+function pupStar(label, color) {
+  const size = label.length > 3 ? 40 : 46;
+  return `<svg viewBox="0 0 200 200" role="img" aria-label="${label} pup points">
+    <g fill="${color}" stroke="${color}" stroke-linejoin="round">
+      <path d="${BIG_STAR}" stroke-width="26"/><path d="${SMALL_A}" stroke-width="8"/><path d="${SMALL_B}" stroke-width="8"/>
+    </g>
+    <g font-family="Fredoka, system-ui, sans-serif" font-weight="700" fill="#1e0b3a" text-anchor="middle">
+      <text x="100" y="84" font-size="${size}">${label}</text>
+      <text x="100" y="122" font-size="27">good pup</text>
+      <text x="100" y="152" font-size="31">points</text>
+    </g>
+  </svg>`;
+}
+
+function iconFor(a) {
+  const s = STICKERS.find((x) => x.amount === a);
+  if (s && s.img) return `<img src="${s.img}" alt="">`;
+  const near = STICKERS.filter((x) => !x.img && Math.sign(x.custom || x.amount) === Math.sign(a));
+  return pupStar(fmt(a), (s || near[near.length - 1]).color);
+}
 
 let entries = [];
 let range = "day";
@@ -199,7 +249,14 @@ let pin = "";
 try { pin = localStorage.getItem("puppyPin") || ""; } catch {}
 
 const $ = (id) => document.getElementById(id);
-const fmt = (n) => (n > 0 ? "+" : "") + n;
+const round2 = (n) => Math.round(n * 100) / 100;
+function fmt(n) {
+  n = round2(n);
+  const sign = n > 0 ? "+" : n < 0 ? "-" : "";
+  const abs = Math.abs(n), whole = Math.trunc(abs);
+  if (abs - whole === 0.5) return sign + (whole || "") + "½";
+  return sign + abs;
+}
 const cls = (n) => (n > 0 ? "pos" : n < 0 ? "neg" : "");
 
 async function call(method, path, body) {
@@ -218,7 +275,7 @@ const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 const startOfWeek = (d) => { const s = startOfDay(d); s.setDate(s.getDate() - ((s.getDay() + 6) % 7)); return s; };
 const startOfMonth = (d) => new Date(d.getFullYear(), d.getMonth(), 1);
 const startOfYear = (d) => new Date(d.getFullYear(), 0, 1);
-const sumSince = (from) => entries.reduce((t, e) => (new Date(e.at) >= from ? t + e.amount : t), 0);
+const sumSince = (from) => round2(entries.reduce((t, e) => (new Date(e.at) >= from ? t + e.amount : t), 0));
 
 function setStat(id, n) { const el = $(id); el.textContent = fmt(n); el.className = cls(n); }
 
@@ -229,7 +286,7 @@ function render() {
   setStat("sWeek", sumSince(startOfWeek(now)));
   setStat("sMonth", sumSince(startOfMonth(now)));
   setStat("sYear", sumSince(startOfYear(now)));
-  setStat("sAll", entries.reduce((t, e) => t + e.amount, 0));
+  setStat("sAll", round2(entries.reduce((t, e) => t + e.amount, 0)));
 
   const [face, mood] =
     today >= 100 ? ["🥰", "BEST puppy ever!!"] :
@@ -267,7 +324,7 @@ function buckets(now) {
     }
   }
   for (const b of out) {
-    b.total = entries.reduce((t, x) => { const d = new Date(x.at); return d >= b.s && d < b.e ? t + x.amount : t; }, 0);
+    b.total = round2(entries.reduce((t, x) => { const d = new Date(x.at); return d >= b.s && d < b.e ? t + x.amount : t; }, 0));
   }
   return out;
 }
@@ -292,7 +349,7 @@ function renderHistory() {
     const d = new Date(e.at);
     const when = d.toLocaleDateString(undefined, { month: "short", day: "numeric" }) + " · " + d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
     return `<li>
-      <img src="${imgFor(e.amount)}" alt="">
+      <span class="ico">${iconFor(e.amount)}</span>
       <div class="txt"><div>${e.note ? esc(e.note) : (e.amount > 0 ? "good puppy!" : "naughty!")}</div><div class="when">${when}</div></div>
       <span class="amt ${cls(e.amount)}">${fmt(e.amount)}</span>
       <button class="undo" data-id="${e.id}">undo</button>
@@ -327,22 +384,49 @@ function celebrate(btn, amount) {
   pup.classList.add(amount > 0 ? "bounce" : "shake");
 }
 
+async function give(btn, amount) {
+  celebrate(btn, amount);
+  try {
+    const entry = await call("POST", "/api/entries", { amount, note: $("note").value.trim() });
+    entries.push(entry);
+    $("note").value = "";
+    render();
+  } catch {}
+}
+
+let customSign = 1, customBtn = null;
+function askCustom(btn, sign) {
+  customSign = sign; customBtn = btn;
+  $("customFace").textContent = sign > 0 ? "🐶✨" : "😤";
+  $("customTitle").textContent = sign > 0 ? "how many good pup points?" : "how many points to take away?";
+  $("customInput").value = ""; $("customErr").textContent = "";
+  $("customModal").classList.add("show");
+  setTimeout(() => $("customInput").focus(), 50);
+}
+$("customForm").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  const n = round2(Math.abs(Number($("customInput").value)));
+  if (!n || n > 1000) { $("customErr").textContent = "pick a number from 0.01 to 1000 🐾"; return; }
+  $("customModal").classList.remove("show");
+  give(customBtn, customSign * n);
+});
+$("customCancel").onclick = () => $("customModal").classList.remove("show");
+
 function buildStickers() {
   for (const s of STICKERS) {
+    const sign = s.custom || Math.sign(s.amount);
     const b = document.createElement("button");
     b.className = "sticker";
-    b.setAttribute("aria-label", fmt(s.amount) + " points");
-    b.innerHTML = `<img src="${s.img}" alt="${fmt(s.amount)} good puppy points">`;
-    b.onclick = async () => {
-      celebrate(b, s.amount);
-      try {
-        const entry = await call("POST", "/api/entries", { amount: s.amount, note: $("note").value.trim() });
-        entries.push(entry);
-        $("note").value = "";
-        render();
-      } catch {}
-    };
-    (s.amount > 0 ? $("goodRow") : $("badRow")).appendChild(b);
+    if (s.custom) {
+      b.setAttribute("aria-label", (sign > 0 ? "custom good" : "custom naughty") + " points");
+      b.innerHTML = pupStar(sign > 0 ? "+?" : "-?", s.color);
+      b.onclick = () => askCustom(b, sign);
+    } else {
+      b.setAttribute("aria-label", fmt(s.amount) + " points");
+      b.innerHTML = s.img ? `<img src="${s.img}" alt="${fmt(s.amount)} good puppy points">` : pupStar(fmt(s.amount), s.color);
+      b.onclick = () => give(b, s.amount);
+    }
+    (sign > 0 ? $("goodRow") : $("badRow")).appendChild(b);
   }
 }
 
