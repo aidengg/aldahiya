@@ -112,6 +112,16 @@
   .btn { border: 0; font: inherit; font-weight: 600; color: #fff; padding: 10px 22px; border-radius: 999px; cursor: pointer; background: linear-gradient(90deg, var(--red), var(--violet)); }
   .err { color: var(--red); min-height: 1.2em; font-size: .9rem; }
 
+  .report-btn { display: block; margin: 0 auto 18px; }
+  .sheet { background: #fff; border-radius: 24px; padding: 20px; width: 100%; max-width: 460px; max-height: 90vh; display: flex; flex-direction: column; }
+  .sheet h2 { margin: 0; text-align: center; font-size: 1.3rem; }
+  .day-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 10px 0 12px; }
+  .day-nav .tab:disabled { opacity: .35; cursor: default; }
+  .ratings { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; }
+  .sheet .hist { flex: 1; min-height: 60px; margin-bottom: 12px; }
+  .sheet .hist .txt div { white-space: normal; overflow-wrap: anywhere; }
+  .sheet-actions { display: flex; justify-content: center; align-items: center; gap: 10px; }
+
   @keyframes floatUp { from { opacity: 1; transform: translate(-50%, 0) scale(1); } to { opacity: 0; transform: translate(-50%, -90px) scale(1.4); } }
   @keyframes burst { from { opacity: 1; transform: translate(0,0) scale(.6); } to { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1.2) rotate(40deg); } }
   @keyframes bounce { 0%,100% { transform: translateY(0); } 30% { transform: translateY(-18px) rotate(-8deg); } 60% { transform: translateY(0) rotate(6deg); } }
@@ -136,8 +146,8 @@
   <section class="hero">
     <div class="pup" id="pup">🐶</div>
     <div>
-      <div class="total-label">today</div>
-      <div class="total" id="todayTotal">0</div>
+      <div class="total-label">today's rating</div>
+      <div class="total" id="todayTotal">100</div>
       <div class="mood" id="mood">fresh new day!</div>
     </div>
   </section>
@@ -148,6 +158,8 @@
     <div class="stat"><b id="sYear">0</b><span>this year</span></div>
     <div class="stat"><b id="sAll">0</b><span>all time</span></div>
   </section>
+
+  <button class="btn report-btn" id="reportBtn" type="button">📋 daily report</button>
 
   <section class="card">
     <h2>Give points</h2>
@@ -184,14 +196,50 @@
   </form>
 </div>
 
+<div class="modal" id="reportModal">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="reportTitle">
+    <h2 id="reportTitle">Daily report 📋</h2>
+    <div class="day-nav">
+      <button class="tab" id="prevDay" type="button" aria-label="previous day">◀</button>
+      <b id="reportDate"></b>
+      <button class="tab" id="nextDay" type="button" aria-label="next day">▶</button>
+    </div>
+    <div class="ratings">
+      <div class="stat"><b id="rStart">100</b><span>start</span></div>
+      <div class="stat"><b id="rChange">0</b><span>change</span></div>
+      <div class="stat"><b id="rEnd">100</b><span id="rEndLabel">end</span></div>
+    </div>
+    <ul class="hist" id="reportList"></ul>
+    <div class="sheet-actions">
+      <button class="btn" id="reportSave" type="button">📸 save photo</button>
+      <button class="tab" id="reportClose" type="button">close</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="customModal">
+  <form id="customForm">
+    <div id="customTitle"></div>
+    <input id="customInput" inputmode="decimal" autocomplete="off" maxlength="7" aria-labelledby="customTitle">
+    <div class="err" id="customErr"></div>
+    <button class="btn" type="submit">ok 🐾</button>
+    <button class="tab" id="customCancel" type="button">cancel</button>
+  </form>
+</div>
+
 <script>
+const START_RATING = 100;
 const STICKERS = [
   { amount: 1, img: "img/1.jpg" }, { amount: 10, img: "img/2.jpg" },
   { amount: 50, img: "img/3.jpg" }, { amount: 100, img: "img/4.jpg" },
   { amount: -1, img: "img/5.jpg" }, { amount: -10, img: "img/6.jpg" },
   { amount: -50, img: "img/7.jpg" }, { amount: -100, img: "img/8.jpg" },
+  { amount: 0.5, img: "img/p-half.png" }, { amount: 5, img: "img/p-5.png" },
+  { amount: 69, img: "img/p-69.png" }, { custom: 1, img: "img/p-q.png" },
+  { amount: -0.5, img: "img/m-half.png" }, { amount: -5, img: "img/m-5.png" },
+  { amount: -69, img: "img/m-69.png" }, { custom: -1, img: "img/m-q.png" },
 ];
-const imgFor = (a) => (STICKERS.find((s) => s.amount === a) || STICKERS[0]).img;
+const imgFor = (e) => (STICKERS.find((s) => (e.custom ? s.custom === Math.sign(e.amount) : s.amount === e.amount)) || STICKERS[0]).img;
 
 let entries = [];
 let range = "day";
@@ -225,7 +273,7 @@ function setStat(id, n) { const el = $(id); el.textContent = fmt(n); el.classNam
 function render() {
   const now = new Date();
   const today = sumSince(startOfDay(now));
-  $("todayTotal").textContent = fmt(today);
+  $("todayTotal").textContent = START_RATING + today;
   setStat("sWeek", sumSince(startOfWeek(now)));
   setStat("sMonth", sumSince(startOfMonth(now)));
   setStat("sYear", sumSince(startOfYear(now)));
@@ -243,7 +291,155 @@ function render() {
 
   renderChart(now);
   renderHistory();
+  if ($("reportModal").classList.contains("show")) renderReport();
 }
+
+// ---- daily report ----
+let reportDay = startOfDay(new Date());
+
+function renderReport() {
+  const today = startOfDay(new Date());
+  const next = new Date(reportDay); next.setDate(next.getDate() + 1);
+  const list = entries
+    .filter((e) => { const d = new Date(e.at); return d >= reportDay && d < next; })
+    .sort((a, b) => new Date(a.at) - new Date(b.at));
+  const isToday = reportDay.getTime() === today.getTime();
+  let rating = START_RATING;
+  const rows = list.map((e) => {
+    const before = rating;
+    rating += e.amount;
+    const when = new Date(e.at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+    return `<li>
+      <img src="${imgFor(e)}" alt="">
+      <div class="txt"><div>${e.note ? esc(e.note) : (e.amount > 0 ? "good puppy!" : "naughty!")}</div><div class="when">${when} · ${before} → ${rating}</div></div>
+      <span class="amt ${cls(e.amount)}">${fmt(e.amount)}</span>
+    </li>`;
+  });
+  $("reportDate").textContent = (isToday ? "Today · " : "") + reportDay.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+  $("rStart").textContent = START_RATING;
+  setStat("rChange", rating - START_RATING);
+  $("rEnd").textContent = rating;
+  $("rEndLabel").textContent = isToday ? "so far" : "end";
+  $("reportList").innerHTML = rows.join("") || `<li class="empty">nothing happened this day 🐾</li>`;
+  $("nextDay").disabled = isToday;
+}
+
+// ---- save the report as a photo (drawn on a canvas, so long days are never cut off) ----
+function dayEntries(day) {
+  const next = new Date(day); next.setDate(next.getDate() + 1);
+  return entries
+    .filter((e) => { const d = new Date(e.at); return d >= day && d < next; })
+    .sort((a, b) => new Date(a.at) - new Date(b.at));
+}
+
+const loadImg = (src) => new Promise((resolve, reject) => {
+  const i = new Image();
+  i.onload = () => resolve(i);
+  i.onerror = reject;
+  i.src = src;
+});
+
+function wrapText(ctx, text, width) {
+  const lines = [""];
+  for (const ch of text) {
+    const line = lines[lines.length - 1];
+    if (ctx.measureText(line + ch).width <= width) { lines[lines.length - 1] = line + ch; continue; }
+    const cut = line.lastIndexOf(" ");
+    if (cut > 0 && ch !== " ") { lines[lines.length - 1] = line.slice(0, cut); lines.push(line.slice(cut + 1) + ch); }
+    else lines.push(ch.trim());
+  }
+  return lines;
+}
+
+async function reportPhoto(day) {
+  const list = dayEntries(day);
+  await document.fonts.ready;
+  const imgs = new Map();
+  await Promise.all([...new Set(list.map(imgFor))].map(async (src) => imgs.set(src, await loadImg(src))));
+
+  const W = 600, F = '"Fredoka", system-ui, sans-serif';
+  const canvas = document.createElement("canvas");
+  let ctx = canvas.getContext("2d");
+  ctx.font = `400 19px ${F}`;
+  const rows = list.map((e) => {
+    const lines = wrapText(ctx, e.note || (e.amount > 0 ? "good puppy!" : "naughty!"), 360);
+    return { e, lines, h: Math.max(70, 40 + lines.length * 24) };
+  });
+  const H = 250 + (rows.reduce((t, r) => t + r.h, 0) || 70) + 20;
+  const scale = Math.min(2, Math.sqrt(16e6 / (W * H))); // stay under phone canvas limits
+  canvas.width = W * scale; canvas.height = H * scale;
+  ctx = canvas.getContext("2d");
+  ctx.scale(scale, scale);
+  const text = (t, x, y, size, color, align = "left", weight = 400) => {
+    ctx.font = `${weight} ${size}px ${F}`; ctx.fillStyle = color; ctx.textAlign = align; ctx.fillText(t, x, y);
+  };
+  const tone = (n) => (n > 0 ? "#7c3aed" : n < 0 ? "#e11d48" : "#2e1065");
+
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, H);
+  text("Puppy Points 🐾", W / 2, 48, 32, "#7c3aed", "center", 700);
+  text(day.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" }), W / 2, 80, 19, "#6b5b95", "center");
+
+  const change = list.reduce((t, e) => t + e.amount, 0);
+  const endLabel = day.getTime() === startOfDay(new Date()).getTime() ? "so far" : "end";
+  [["start", START_RATING, "#2e1065"], ["change", fmt(change), tone(change)], [endLabel, START_RATING + change, "#2e1065"]].forEach(([label, value, color], i) => {
+    const x = 30 + i * 184;
+    ctx.strokeStyle = "#ede9fe"; ctx.lineWidth = 3; ctx.strokeRect(x, 105, 172, 100);
+    text(String(value), x + 86, 158, 36, color, "center", 700);
+    text(label, x + 86, 190, 17, "#6b5b95", "center");
+  });
+
+  let y = 235, rating = START_RATING;
+  if (!rows.length) text("nothing happened this day 🐾", W / 2, y + 40, 19, "#6b5b95", "center");
+  for (const { e, lines, h } of rows) {
+    const before = rating;
+    rating += e.amount;
+    ctx.drawImage(imgs.get(imgFor(e)), 30, y + 10, 50, 50);
+    lines.forEach((line, i) => text(line, 95, y + 29 + i * 24, 19, "#2e1065"));
+    const when = new Date(e.at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+    text(`${when} · ${before} → ${rating}`, 95, y + 29 + lines.length * 24, 15, "#6b5b95");
+    text(fmt(e.amount), W - 30, y + 42, 24, tone(e.amount), "right", 700);
+    ctx.fillStyle = "#ede9fe"; ctx.fillRect(30, y + h - 2, W - 60, 2);
+    y += h;
+  }
+  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("no photo"))), "image/png"));
+}
+
+async function savePhoto() {
+  const day = reportDay;
+  const blob = await reportPhoto(day);
+  const pad = (n) => String(n).padStart(2, "0");
+  const name = `puppy-report-${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}.png`;
+  const file = new File([blob], name, { type: "image/png" });
+  // phones: the share sheet has "Save Image"; elsewhere: download the file
+  if (matchMedia("(pointer: coarse)").matches && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); return; }
+    catch (e) { if (e.name === "AbortError") return; }
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+}
+$("reportSave").addEventListener("click", () => savePhoto().catch(() => alert("couldn't make the photo, try again 🥺")));
+
+function shiftReport(days) {
+  const d = new Date(reportDay); d.setDate(d.getDate() + days);
+  if (d > new Date()) return;
+  reportDay = d;
+  renderReport();
+}
+const closeReport = () => $("reportModal").classList.remove("show");
+$("reportBtn").addEventListener("click", () => {
+  reportDay = startOfDay(new Date());
+  renderReport();
+  $("reportModal").classList.add("show");
+});
+$("prevDay").addEventListener("click", () => shiftReport(-1));
+$("nextDay").addEventListener("click", () => shiftReport(1));
+$("reportClose").addEventListener("click", closeReport);
+$("reportModal").addEventListener("click", (ev) => { if (ev.target.id === "reportModal") closeReport(); });
+document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") { closeReport(); closeCustom(); } });
 
 function buckets(now) {
   const out = [];
@@ -292,7 +488,7 @@ function renderHistory() {
     const d = new Date(e.at);
     const when = d.toLocaleDateString(undefined, { month: "short", day: "numeric" }) + " · " + d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
     return `<li>
-      <img src="${imgFor(e.amount)}" alt="">
+      <img src="${imgFor(e)}" alt="">
       <div class="txt"><div>${e.note ? esc(e.note) : (e.amount > 0 ? "good puppy!" : "naughty!")}</div><div class="when">${when}</div></div>
       <span class="amt ${cls(e.amount)}">${fmt(e.amount)}</span>
       <button class="undo" data-id="${e.id}">undo</button>
@@ -331,20 +527,46 @@ function buildStickers() {
   for (const s of STICKERS) {
     const b = document.createElement("button");
     b.className = "sticker";
-    b.setAttribute("aria-label", fmt(s.amount) + " points");
-    b.innerHTML = `<img src="${s.img}" alt="${fmt(s.amount)} good puppy points">`;
-    b.onclick = async () => {
-      celebrate(b, s.amount);
-      try {
-        const entry = await call("POST", "/api/entries", { amount: s.amount, note: $("note").value.trim() });
-        entries.push(entry);
-        $("note").value = "";
-        render();
-      } catch {}
-    };
-    (s.amount > 0 ? $("goodRow") : $("badRow")).appendChild(b);
+    const label = s.custom ? (s.custom > 0 ? "add" : "take away") + " custom points" : fmt(s.amount) + " points";
+    b.setAttribute("aria-label", label);
+    b.innerHTML = `<img src="${s.img}" alt="${label}">`;
+    b.onclick = () => (s.custom ? askCustom(s.custom, b) : give(b, s.amount));
+    ((s.custom || s.amount) > 0 ? $("goodRow") : $("badRow")).appendChild(b);
   }
 }
+
+async function give(btn, amount, custom) {
+  celebrate(btn, amount);
+  try {
+    const entry = await call("POST", "/api/entries", { amount, custom, note: $("note").value.trim() });
+    entries.push(entry);
+    $("note").value = "";
+    render();
+  } catch {}
+}
+
+// ---- custom "?" points ----
+let customPick = null;
+const closeCustom = () => $("customModal").classList.remove("show");
+function askCustom(sign, btn) {
+  customPick = { sign, btn };
+  $("customTitle").textContent = sign > 0 ? "how many points to give? ✨" : "how many points to take away? 😤";
+  $("customInput").value = "";
+  $("customErr").textContent = "";
+  $("customModal").classList.add("show");
+  $("customInput").focus();
+}
+$("customForm").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  const n = Number($("customInput").value.trim().replace(",", "."));
+  if (!(n > 0 && n <= 10000 && Number.isInteger(n * 2))) {
+    $("customErr").textContent = "use a number like 3, 7.5 or 420 (max 10000)";
+    return;
+  }
+  closeCustom();
+  give(customPick.btn, customPick.sign * n, true);
+});
+$("customCancel").addEventListener("click", closeCustom);
 
 $("hist").addEventListener("click", async (ev) => {
   const id = ev.target.dataset && ev.target.dataset.id;

@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
 # Run on the VPS as root from inside the copied project folder:
-#   bash deploy/install.sh puppy.aidengg.com 1234
-# arg 1 = domain (must already point at this server), arg 2 = PIN for the site
+#   bash deploy/install.sh ravenspup.aidengg.com
+# arg 1 = domain (must already point at this server)
 set -euo pipefail
-DOMAIN="${1:?usage: install.sh <domain> <pin>}"
-PIN="${2:?usage: install.sh <domain> <pin>}"
+DOMAIN="${1:?usage: install.sh <domain>}"
 SRC="$(cd "$(dirname "$0")/.." && pwd)"
 
 apt-get update
@@ -19,7 +18,7 @@ mkdir -p /opt/puppy-points/data
 cp -r "$SRC/server.js" "$SRC/public" /opt/puppy-points/
 chown -R puppy:puppy /opt/puppy-points/data
 
-printf 'PORT=3000\nPUPPY_PIN=%s\n' "$PIN" > /etc/puppy-points.env
+echo 'PORT=3101' > /etc/puppy-points.env
 chmod 600 /etc/puppy-points.env
 
 cp "$SRC/deploy/puppy-points.service" /etc/systemd/system/
@@ -33,7 +32,7 @@ server {
     server_name $DOMAIN;
     client_max_body_size 16k;
     location / {
-        proxy_pass http://127.0.0.1:3000;
+        proxy_pass http://127.0.0.1:3101;
         proxy_set_header Host \$host;
         proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto \$scheme;
@@ -45,5 +44,5 @@ nginx -t && systemctl reload nginx
 
 if command -v ufw >/dev/null && ufw status | grep -q active; then ufw allow 80/tcp; ufw allow 443/tcp; fi
 
-certbot --nginx -d "$DOMAIN" --non-interactive --agree-tos --register-unsafely-without-email --redirect
+certbot --nginx -d "$DOMAIN" --non-interactive --agree-tos --register-unsafely-without-email --redirect || echo "certbot failed (is the DNS A record for $DOMAIN live?). Re-run: certbot --nginx -d $DOMAIN --redirect"
 echo "Done! Open https://$DOMAIN"

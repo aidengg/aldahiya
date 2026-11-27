@@ -12,7 +12,10 @@ const PIN = process.env.PUPPY_PIN || "";
 const PUBLIC = path.join(__dirname, "public");
 const DATA_DIR = path.join(__dirname, "data");
 const DATA_FILE = path.join(DATA_DIR, "points.json");
-const ALLOWED = new Set([1, 10, 50, 100, -1, -10, -50, -100]);
+const ALLOWED = new Set([0.5, 1, 5, 10, 50, 69, 100].flatMap((n) => [n, -n]));
+// custom ("?") points: any non-zero multiple of ½ up to this size
+const CUSTOM_MAX = 10_000;
+const customOk = (n) => Number.isInteger(n * 2) && n !== 0 && Math.abs(n) <= CUSTOM_MAX;
 
 const TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -85,10 +88,12 @@ async function api(req, res, url) {
   if (req.method === "POST" && url.pathname === "/api/entries") {
     const body = await readBody(req);
     const amount = Number(body.amount);
-    if (!ALLOWED.has(amount)) return send(res, 400, { error: "bad amount" });
+    const custom = body.custom === true;
+    if (!(custom ? customOk(amount) : ALLOWED.has(amount))) return send(res, 400, { error: "bad amount" });
     const entry = {
       id: crypto.randomUUID(),
       amount,
+      ...(custom && { custom }),
       note: String(body.note || "").slice(0, 140),
       at: new Date().toISOString(),
     };
